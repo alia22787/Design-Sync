@@ -88,6 +88,13 @@ export default function DecisionsScreen() {
   const bottomPad = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
 
   const handleDelete = (id: string, title: string) => {
+    if (Platform.OS === 'web') {
+      // Alert.alert with buttons is a no-op on web — use the browser confirm dialog
+      if (typeof window !== 'undefined' && window.confirm(`هل تريد حذف قرار "${title}"؟`)) {
+        deleteDecision(id).catch(() => Alert.alert('خطأ', 'تعذّر حذف القرار'));
+      }
+      return;
+    }
     Alert.alert('حذف القرار', `هل تريد حذف قرار "${title}"؟`, [
       { text: 'إلغاء', style: 'cancel' },
       {

@@ -144,6 +144,13 @@ export default function AssistantScreen() {
 
   const handleClear = () => {
     if (!firebaseUser) return;
+    if (Platform.OS === 'web') {
+      // Alert.alert with buttons is a no-op on web — use the browser confirm dialog
+      if (typeof window !== 'undefined' && window.confirm('هل تريد حذف تاريخ المحادثة كاملاً؟')) {
+        clearChatHistory(firebaseUser.uid).catch(() => {});
+      }
+      return;
+    }
     Alert.alert('مسح المحادثة', 'هل تريد حذف تاريخ المحادثة كاملاً؟', [
       { text: 'إلغاء', style: 'cancel' },
       {

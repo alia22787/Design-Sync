@@ -196,6 +196,13 @@ export default function ProfileScreen() {
   };
 
   const handleLogout = () => {
+    if (Platform.OS === 'web') {
+      // Alert.alert with buttons is a no-op on web — use the browser confirm dialog
+      if (typeof window !== 'undefined' && window.confirm('هل تريد تسجيل الخروج؟')) {
+        logout();
+      }
+      return;
+    }
     Alert.alert('تسجيل الخروج', 'هل تريد تسجيل الخروج؟', [
       { text: 'إلغاء', style: 'cancel' },
       { text: 'خروج', style: 'destructive', onPress: logout },
