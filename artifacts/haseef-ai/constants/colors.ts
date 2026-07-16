@@ -1,0 +1,35 @@
+const colors = {
+  light: {
+    text: '#FFFFFF',
+    tint: '#00C853',
+    background: '#0B1426',
+    foreground: '#FFFFFF',
+    card: '#152038',
+    cardForeground: '#FFFFFF',
+    primary: '#00C853',
+    primaryForeground: '#000000',
+    secondary: '#1A2840',
+    secondaryForeground: '#FFFFFF',
+    muted: '#1A2840',
+    mutedForeground: '#8B9BB4',
+    accent: '#00C853',
+    accentForeground: '#000000',
+    destructive: '#FF4444',
+    destructiveForeground: '#FFFFFF',
+    border: '#1E3050',
+    input: '#1E3050',
+    // App-specific tokens
+    cardElevated: '#1A2840',
+    textSecondary: '#8B9BB4',
+    textMuted: '#4A6080',
+    warning: '#FF8C42',
+    info: '#4A90E2',
+    success: '#00C853',
+    tabBar: '#0D1B30',
+    scoreRing: '#00C853',
+    scoreTrack: '#1E3050',
+  },
+  radius: 14,
+};
+
+export default colors;
