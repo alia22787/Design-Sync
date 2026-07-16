@@ -268,10 +268,20 @@ const styles = StyleSheet.create({
     fontSize: 13, color: '#8B9BB4', fontFamily: 'Inter_500Medium',
     textAlign: 'right', marginBottom: 10,
   },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  inputRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 10,
+  },
   input: {
-    flex: 1, color: '#FFFFFF', fontSize: 16,
-    fontFamily: 'Inter_400Regular', textAlign: 'right', paddingVertical: 0,
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontFamily: 'Inter_400Regular',
+    textAlign: 'right',
+    paddingVertical: 4,
+    paddingHorizontal: 4,
+    writingDirection: 'rtl',
   },
   errorBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
