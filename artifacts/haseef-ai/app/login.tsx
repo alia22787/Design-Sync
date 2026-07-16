@@ -10,6 +10,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useAppContext } from '@/context/AppContext';
 import * as Haptics from 'expo-haptics';
 
+function firebaseErrorToArabic(code: string): string {
+  const map: Record<string, string> = {
+    'auth/user-not-found': 'لا يوجد حساب بهذا البريد الإلكتروني',
+    'auth/wrong-password': 'كلمة المرور غير صحيحة',
+    'auth/invalid-credential': 'البريد الإلكتروني أو كلمة المرور غير صحيحة',
+    'auth/invalid-email': 'البريد الإلكتروني غير صحيح',
+    'auth/too-many-requests': 'محاولات كثيرة متكررة، حاول لاحقاً',
+    'auth/network-request-failed': 'خطأ في الاتصال بالشبكة',
+    'auth/user-disabled': 'هذا الحساب معطّل',
+  };
+  return map[code] ?? 'حدث خطأ غير متوقع، حاول مرة أخرى';
+}
+
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -17,7 +30,7 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { login } = useAppContext();
+  const { loginWithEmail } = useAppContext();
   const topPad = Platform.OS === 'web' ? Math.max(insets.top, 44) : insets.top;
   const bottomPad = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
 
@@ -27,11 +40,16 @@ export default function LoginScreen() {
       return;
     }
     setLoading(true);
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await new Promise(r => setTimeout(r, 600));
-    const name = email.split('@')[0] ?? 'المستخدم';
-    await login({ name, email });
-    router.replace('/home');
+    try {
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      await loginWithEmail(email.trim(), password);
+      router.replace('/home');
+    } catch (err: any) {
+      const msg = firebaseErrorToArabic(err?.code ?? '');
+      Alert.alert('خطأ في تسجيل الدخول', msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -45,12 +63,10 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Back */}
           <TouchableOpacity onPress={() => router.back()} style={[styles.backBtn, { top: topPad + 8 }]}>
             <Ionicons name="chevron-forward" size={26} color="#FFFFFF" />
           </TouchableOpacity>
 
-          {/* Logo */}
           <View style={styles.logoArea}>
             <View style={styles.logoBadge}>
               <Ionicons name="trending-up" size={28} color="#00C853" />
@@ -61,7 +77,6 @@ export default function LoginScreen() {
           <Text style={styles.title}>تسجيل الدخول</Text>
           <Text style={styles.subtitle}>أهلاً بعودتك. سجّل دخولك للمتابعة</Text>
 
-          {/* Email */}
           <View style={styles.fieldCard}>
             <Text style={styles.fieldLabel}>البريد الإلكتروني</Text>
             <View style={styles.inputRow}>
@@ -75,11 +90,11 @@ export default function LoginScreen() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 textAlign="right"
+                editable={!loading}
               />
             </View>
           </View>
 
-          {/* Password */}
           <View style={styles.fieldCard}>
             <Text style={styles.fieldLabel}>كلمة المرور</Text>
             <View style={styles.inputRow}>
@@ -94,6 +109,7 @@ export default function LoginScreen() {
                 placeholderTextColor="#4A6080"
                 secureTextEntry={!showPassword}
                 textAlign="right"
+                editable={!loading}
               />
             </View>
           </View>

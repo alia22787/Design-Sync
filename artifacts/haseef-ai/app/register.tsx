@@ -10,6 +10,17 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useAppContext } from '@/context/AppContext';
 import * as Haptics from 'expo-haptics';
 
+function firebaseErrorToArabic(code: string): string {
+  const map: Record<string, string> = {
+    'auth/email-already-in-use': 'البريد الإلكتروني مستخدم بالفعل، حاول تسجيل الدخول',
+    'auth/invalid-email': 'البريد الإلكتروني غير صحيح',
+    'auth/weak-password': 'كلمة المرور ضعيفة — يجب أن تكون 6 أحرف على الأقل',
+    'auth/network-request-failed': 'خطأ في الاتصال بالشبكة',
+    'auth/operation-not-allowed': 'التسجيل بالبريد الإلكتروني غير مفعّل',
+  };
+  return map[code] ?? 'حدث خطأ غير متوقع، حاول مرة أخرى';
+}
+
 export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -19,7 +30,7 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { login } = useAppContext();
+  const { registerWithEmail } = useAppContext();
   const topPad = Platform.OS === 'web' ? Math.max(insets.top, 44) : insets.top;
   const bottomPad = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
 
@@ -32,11 +43,21 @@ export default function RegisterScreen() {
       Alert.alert('خطأ', 'كلمتا المرور غير متطابقتين');
       return;
     }
+    if (password.length < 6) {
+      Alert.alert('خطأ', 'كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+      return;
+    }
     setLoading(true);
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await new Promise(r => setTimeout(r, 700));
-    await login({ name: name.trim(), email: email.trim() });
-    router.replace('/home');
+    try {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await registerWithEmail(name.trim(), email.trim(), password);
+      router.replace('/home');
+    } catch (err: any) {
+      const msg = firebaseErrorToArabic(err?.code ?? '');
+      Alert.alert('خطأ في إنشاء الحساب', msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -76,6 +97,7 @@ export default function RegisterScreen() {
                   keyboardType={field.type}
                   autoCapitalize="none"
                   textAlign="right"
+                  editable={!loading}
                 />
               </View>
             </View>
@@ -91,10 +113,11 @@ export default function RegisterScreen() {
                 style={styles.input}
                 value={password}
                 onChangeText={setPassword}
-                placeholder="••••••••"
+                placeholder="6 أحرف على الأقل"
                 placeholderTextColor="#4A6080"
                 secureTextEntry={!showPass}
                 textAlign="right"
+                editable={!loading}
               />
             </View>
           </View>
@@ -111,6 +134,7 @@ export default function RegisterScreen() {
                 placeholderTextColor="#4A6080"
                 secureTextEntry={!showPass}
                 textAlign="right"
+                editable={!loading}
               />
             </View>
           </View>

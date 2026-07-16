@@ -1,0 +1,1 @@
+- [Firebase RN/Expo Quirks](firebase-rn-quirks.md) — getReactNativePersistence undefined on web, metro blockList, hot-reload initAuth pattern, Firestore longPolling.
