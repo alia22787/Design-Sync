@@ -13,6 +13,7 @@ import {
   clearChatHistory,
   StoredMessage,
 } from '@/services/firestore.service';
+import { streamChat, ChatHistoryMessage } from '@/services/ai.service';
 
 const QUICK_REPLIES = ['حلل مصاريفي', 'توقعات الادخار', 'نصيحة استثمارية'];
 
@@ -89,6 +90,7 @@ export default function AssistantScreen() {
   const bottomPad = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [streamingText, setStreamingText] = useState('');
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [messages, setMessages] = useState<StoredMessage[]>([]);
 
@@ -104,7 +106,7 @@ export default function AssistantScreen() {
 
   const sendMessage = useCallback(async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || !firebaseUser) return;
+    if (!trimmed || !firebaseUser || isTyping) return;
     setInput('');
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
@@ -112,13 +114,33 @@ export default function AssistantScreen() {
     await saveChatMessage(firebaseUser.uid, trimmed, true).catch(() => {});
 
     setIsTyping(true);
-    await new Promise(r => setTimeout(r, 900 + Math.random() * 600));
-    setIsTyping(false);
+    setStreamingText('');
 
-    const resp = getAIResponse(trimmed, profile);
+    // Build conversation history (messages are newest-first) + the new message.
+    // Dedupe: a fast Firestore snapshot may already include the message we just saved.
+    const prior = messages
+      .slice(0, 30)
+      .reverse()
+      .map(m => ({ role: m.isUser ? ('user' as const) : ('assistant' as const), content: m.text }));
+    const last = prior[prior.length - 1];
+    if (last?.role === 'user' && last.content === trimmed) prior.pop();
+    const history: ChatHistoryMessage[] = [...prior, { role: 'user' as const, content: trimmed }];
+
+    let resp: string;
+    try {
+      resp = await streamChat(history, profile, chunk => {
+        setStreamingText(prev => prev + chunk);
+      });
+    } catch {
+      // Fallback to local rule-based response if the AI service is unreachable
+      resp = getAIResponse(trimmed, profile);
+    }
+
+    setIsTyping(false);
+    setStreamingText('');
     // Save AI response to Firestore
     await saveChatMessage(firebaseUser.uid, resp, false).catch(() => {});
-  }, [profile, firebaseUser]);
+  }, [profile, firebaseUser, messages, isTyping]);
 
   const handleClear = () => {
     if (!firebaseUser) return;
@@ -177,7 +199,16 @@ export default function AssistantScreen() {
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={isTyping ? (
             <View style={[styles.bubble, styles.botBubble]}>
-              <Text style={styles.typingDots}>يكتب...</Text>
+              <View style={styles.botAvatar}>
+                <Ionicons name="sparkles" size={12} color="#00C853" />
+              </View>
+              <View style={styles.bubbleContent}>
+                {streamingText ? (
+                  <Text style={styles.bubbleText}>{streamingText}</Text>
+                ) : (
+                  <Text style={styles.typingDots}>يكتب...</Text>
+                )}
+              </View>
             </View>
           ) : null}
           ListFooterComponent={

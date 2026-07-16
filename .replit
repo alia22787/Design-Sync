@@ -18,3 +18,8 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+EXPO_PUBLIC_API_URL = "https://99ffef53-32ce-48c1-9251-b6a25e027638-00-rthrx0u302e8.pike.replit.dev/api"

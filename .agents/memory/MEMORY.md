@@ -1,1 +1,2 @@
 - [Firebase RN/Expo Quirks](firebase-rn-quirks.md) — getReactNativePersistence undefined on web, metro blockList, hot-reload initAuth pattern, Firestore longPolling.
+- [Gemini API integration](gemini-api-integration.md) — only gemini-3-flash-preview works with the user's key; api-server proxied at /api; AI routes need Firebase Bearer token; use low thinking level.

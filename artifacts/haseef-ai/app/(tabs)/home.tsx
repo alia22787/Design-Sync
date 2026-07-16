@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
   Platform, ActivityIndicator,
@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppContext } from '@/context/AppContext';
 import ScoreCircle from '@/components/ScoreCircle';
+import { getDashboardInsights, DashboardInsights } from '@/services/ai.service';
 import * as Haptics from 'expo-haptics';
 
 function StatCard({ label, value, icon, color }: { label: string; value: number; icon: string; color: string }) {
@@ -62,6 +63,22 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const topPad = Platform.OS === 'web' ? Math.max(insets.top, 67) : insets.top;
+
+  const [aiDashboard, setAiDashboard] = useState<DashboardInsights | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const fetchedRef = useRef(false);
+
+  // Fetch AI dashboard summary once when the profile is available
+  useEffect(() => {
+    if (!profile || fetchedRef.current) return;
+    fetchedRef.current = true;
+    setAiLoading(true);
+    getDashboardInsights(profile, decisions, score)
+      .then(setAiDashboard)
+      .catch(() => {}) // graceful fallback to local recommendation text
+      .finally(() => setAiLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile]);
 
   const income = profile ? profile.salary + profile.extraIncome : 0;
   const hour = new Date().getHours();
@@ -140,8 +157,28 @@ export default function HomeScreen() {
                   <Ionicons name="sparkles" size={20} color="#00C853" />
                 </View>
                 <Text style={styles.recTitle}>توصية حصيف الذكية</Text>
+                {aiDashboard?.healthLabel ? (
+                  <View style={styles.healthPill}>
+                    <Text style={styles.healthPillText}>{aiDashboard.healthLabel}</Text>
+                  </View>
+                ) : null}
               </View>
-              <Text style={styles.recText}>{getRecommendation()}</Text>
+              {aiLoading ? (
+                <View style={styles.recLoadingRow}>
+                  <ActivityIndicator color="#00C853" size="small" />
+                  <Text style={styles.recText}>حصيف يحلل وضعك المالي...</Text>
+                </View>
+              ) : (
+                <>
+                  <Text style={styles.recText}>{aiDashboard?.summary ?? getRecommendation()}</Text>
+                  {aiDashboard?.insights?.map((ins, i) => (
+                    <View key={i} style={styles.insightRow}>
+                      <Text style={styles.insightText}>{ins}</Text>
+                      <Ionicons name="ellipse" size={5} color="#00C853" style={{ marginTop: 8 }} />
+                    </View>
+                  ))}
+                </>
+              )}
               <TouchableOpacity onPress={() => router.push('/assistant')} style={styles.recLink}>
                 <Text style={styles.recLinkText}>اسأل حصيف</Text>
                 <Ionicons name="chevron-back" size={14} color="#00C853" />
@@ -217,6 +254,11 @@ const styles = StyleSheet.create({
   recIconBox: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#00C85320', alignItems: 'center', justifyContent: 'center' },
   recTitle: { fontSize: 17, color: '#FFFFFF', fontFamily: 'Inter_700Bold' },
   recText: { fontSize: 14, color: '#8B9BB4', fontFamily: 'Inter_400Regular', textAlign: 'right', lineHeight: 22 },
+  recLoadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, justifyContent: 'flex-end' },
+  healthPill: { backgroundColor: '#00C85320', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3, marginLeft: 'auto' },
+  healthPillText: { color: '#00C853', fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  insightRow: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end', alignItems: 'flex-start', marginTop: 8 },
+  insightText: { flex: 1, fontSize: 13, color: '#8B9BB4', fontFamily: 'Inter_400Regular', textAlign: 'right', lineHeight: 20 },
   recLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 10, gap: 4 },
   recLinkText: { fontSize: 13, color: '#00C853', fontFamily: 'Inter_600SemiBold' },
   decisionsSummary: { backgroundColor: '#152038', borderRadius: 18, padding: 16, marginBottom: 20, borderWidth: 1, borderColor: '#1E3050' },

@@ -61,6 +61,7 @@ export interface AnalysisResult {
   positives: string[];
   risks: string[];
   recommendations: { text: string; icon: string }[];
+  confidenceScore?: number;
 }
 
 export { StoredDecision };

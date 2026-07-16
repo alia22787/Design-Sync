@@ -65,6 +65,12 @@ export default function DecisionResultScreen() {
             <Ionicons name="shield-outline" size={14} color={riskColor} />
             <Text style={[styles.riskText, { color: riskColor }]}>{riskLabel}</Text>
           </View>
+          {typeof currentAnalysis.confidenceScore === 'number' && (
+            <View style={styles.confidenceBadge}>
+              <Ionicons name="analytics-outline" size={13} color="#4A90E2" />
+              <Text style={styles.confidenceText}>دقة التحليل %{Math.round(currentAnalysis.confidenceScore)}</Text>
+            </View>
+          )}
           <View style={styles.aiRow}>
             <View style={styles.aiIcon}>
               <Ionicons name="sparkles" size={16} color="#00C853" />
@@ -167,6 +173,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20, borderWidth: 1, marginBottom: 14,
   },
   riskText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  confidenceBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-end',
+    paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20, borderWidth: 1,
+    backgroundColor: '#4A90E220', borderColor: '#4A90E240', marginBottom: 14,
+  },
+  confidenceText: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: '#4A90E2' },
   aiRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, justifyContent: 'flex-end' },
   aiIcon: { width: 28, height: 28, borderRadius: 8, backgroundColor: '#00C85320', alignItems: 'center', justifyContent: 'center' },
   aiLabel: { fontSize: 14, color: '#8B9BB4', fontFamily: 'Inter_500Medium' },

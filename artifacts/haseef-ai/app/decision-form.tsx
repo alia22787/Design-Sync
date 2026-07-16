@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppContext, AnalysisResult, Profile } from '@/context/AppContext';
+import { analyzeDecisionAI } from '@/services/ai.service';
 import * as Haptics from 'expo-haptics';
 
 // ─── Analysis Engine ──────────────────────────────────────────────────────────
@@ -96,9 +97,6 @@ export default function DecisionFormScreen() {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      // Simulate analysis time
-      await new Promise(r => setTimeout(r, 1200));
-
       const decisionData = {
         type: type ?? 'other',
         typeName: typeName ?? 'قرار مالي',
@@ -109,7 +107,13 @@ export default function DecisionFormScreen() {
         expectedOutcome,
       };
 
-      const analysis = analyzeDecision(decisionData, profile);
+      // Gemini-powered analysis via API server; local engine as fallback
+      let analysis: AnalysisResult;
+      try {
+        analysis = await analyzeDecisionAI(decisionData, profile);
+      } catch {
+        analysis = analyzeDecision(decisionData, profile);
+      }
 
       // Save to local context (for immediate result/simulation navigation)
       setCurrentDecision(decisionData);
