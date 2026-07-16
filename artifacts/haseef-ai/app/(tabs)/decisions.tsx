@@ -91,7 +91,9 @@ export default function DecisionsScreen() {
     if (Platform.OS === 'web') {
       // Alert.alert with buttons is a no-op on web — use the browser confirm dialog
       if (typeof window !== 'undefined' && window.confirm(`هل تريد حذف قرار "${title}"؟`)) {
-        deleteDecision(id).catch(() => Alert.alert('خطأ', 'تعذّر حذف القرار'));
+        deleteDecision(id).catch(() => {
+          if (typeof window !== 'undefined') window.alert('خطأ: تعذّر حذف القرار');
+        });
       }
       return;
     }

@@ -9,6 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppContext, AnalysisResult, Profile } from '@/context/AppContext';
 import { analyzeDecisionAI } from '@/services/ai.service';
+import { showAlert } from '@/utils/alert';
 import * as Haptics from 'expo-haptics';
 
 // ─── Analysis Engine ──────────────────────────────────────────────────────────
@@ -187,11 +188,11 @@ export default function DecisionFormScreen() {
 
   const handleAnalyze = async () => {
     if (!amount.trim()) {
-      Alert.alert('تنبيه', 'يرجى إدخال المبلغ الإجمالي');
+      showAlert('تنبيه', 'يرجى إدخال المبلغ الإجمالي');
       return;
     }
     setLoading(true);
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 
     try {
       const decisionData = {
@@ -221,7 +222,7 @@ export default function DecisionFormScreen() {
 
       router.push('/decision-result');
     } catch (err) {
-      Alert.alert('خطأ', 'حدث خطأ أثناء التحليل، حاول مرة أخرى');
+      showAlert('خطأ', 'حدث خطأ أثناء التحليل، حاول مرة أخرى');
     } finally {
       setLoading(false);
     }

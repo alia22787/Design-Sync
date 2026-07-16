@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { useAppContext, Profile } from '@/context/AppContext';
+import { showAlert } from '@/utils/alert';
 
 const GOALS = [
   { key: 'house', label: 'منزل', icon: 'home-outline' },
@@ -145,7 +146,7 @@ export default function ProfileScreen() {
 
   const handleSave = async () => {
     if (!salary.trim()) {
-      Alert.alert('تنبيه', 'يرجى إدخال الراتب الشهري');
+      showAlert('تنبيه', 'يرجى إدخال الراتب الشهري');
       return;
     }
     const p: Profile = {
@@ -160,11 +161,13 @@ export default function ProfileScreen() {
     setSaving(true);
     try {
       await updateProfile(p);
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Haptics is unsupported on web — never let it break the save flow
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
     } catch (err) {
-      Alert.alert('خطأ', 'تعذّر حفظ الملف الشخصي، حاول مرة أخرى');
+      console.error('save profile failed:', err);
+      showAlert('خطأ', 'تعذّر حفظ الملف الشخصي، حاول مرة أخرى');
     } finally {
       setSaving(false);
     }
@@ -173,7 +176,7 @@ export default function ProfileScreen() {
   const handleImagePick = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('إذن مرفوض', 'يرجى السماح للتطبيق بالوصول إلى مكتبة الصور');
+      showAlert('إذن مرفوض', 'يرجى السماح للتطبيق بالوصول إلى مكتبة الصور');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -189,7 +192,7 @@ export default function ProfileScreen() {
       await uploadProfileImage(result.assets[0].uri);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
-      Alert.alert('خطأ', 'تعذّر رفع الصورة، حاول مرة أخرى');
+      showAlert('خطأ', 'تعذّر رفع الصورة، حاول مرة أخرى');
     } finally {
       setUploadingImage(false);
     }
