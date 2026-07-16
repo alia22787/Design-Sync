@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, ScrollView, Alert,
+  KeyboardAvoidingView, Platform, ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -28,6 +28,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');          // ← inline error, replaces Alert
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { loginWithEmail } = useAppContext();
@@ -35,18 +36,34 @@ export default function LoginScreen() {
   const bottomPad = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
 
   const handleLogin = async () => {
-    if (!email.trim() || !password.trim()) {
-      Alert.alert('خطأ', 'يرجى إدخال البريد الإلكتروني وكلمة المرور');
+    console.log('[Login] button pressed');
+    setError('');
+
+    // ── Validation ────────────────────────────────────────────────────────────
+    if (!email.trim()) {
+      console.log('[Login] validation failed: email empty');
+      setError('يرجى إدخال البريد الإلكتروني');
       return;
     }
+    if (!password.trim()) {
+      console.log('[Login] validation failed: password empty');
+      setError('يرجى إدخال كلمة المرور');
+      return;
+    }
+
+    // ── Attempt login ─────────────────────────────────────────────────────────
+    console.log('[Login] validation passed — calling loginWithEmail');
     setLoading(true);
     try {
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      if (Platform.OS !== 'web') {
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      }
       await loginWithEmail(email.trim(), password);
+      console.log('[Login] loginWithEmail succeeded — navigating to /home');
       router.replace('/home');
     } catch (err: any) {
-      const msg = firebaseErrorToArabic(err?.code ?? '');
-      Alert.alert('خطأ في تسجيل الدخول', msg);
+      console.log('[Login] loginWithEmail threw:', err?.code, err?.message);
+      setError(firebaseErrorToArabic(err?.code ?? ''));
     } finally {
       setLoading(false);
     }
@@ -114,6 +131,14 @@ export default function LoginScreen() {
             </View>
           </View>
 
+          {/* ── Inline error banner ─────────────────────────────────────────── */}
+          {error !== '' && (
+            <View style={styles.errorBanner}>
+              <Ionicons name="alert-circle-outline" size={16} color="#FF5252" />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
+
           <TouchableOpacity
             style={[styles.loginBtn, loading && { opacity: 0.7 }]}
             onPress={handleLogin}
@@ -161,6 +186,13 @@ const styles = StyleSheet.create({
     flex: 1, color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_400Regular',
     textAlign: 'right', paddingVertical: 0,
   },
+  errorBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: '#FF525218', borderWidth: 1, borderColor: '#FF525240',
+    borderRadius: 12, padding: 12, marginBottom: 14,
+    justifyContent: 'flex-end',
+  },
+  errorText: { color: '#FF5252', fontSize: 14, fontFamily: 'Inter_500Medium', textAlign: 'right', flex: 1 },
   loginBtn: {
     backgroundColor: '#00C853', borderRadius: 16, paddingVertical: 18,
     alignItems: 'center', marginTop: 8, marginBottom: 20,
