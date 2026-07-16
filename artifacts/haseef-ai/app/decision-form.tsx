@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   ScrollView, Platform, Alert, ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -71,21 +72,117 @@ function analyzeDecision(
   return { riskLevel, aiSummary, monthlyFlow, savingsRate, goalAchievementMonths, debtRatio, positives, risks, recommendations };
 }
 
+// ─── Reusable field (uniform 56px input row, matches profile screen) ──────────
+
+function Field({ label, value, onChange, icon, disabled, required, suffix, placeholder = '0.00', grow, keyboardType = 'numeric' }: {
+  label: string; value: string; onChange: (v: string) => void; icon: string;
+  disabled?: boolean; required?: boolean; suffix?: string | null; placeholder?: string;
+  grow?: boolean; keyboardType?: 'numeric' | 'default';
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={[f.field, grow && f.fieldGrow]}>
+      <View style={f.labelRow}>
+        {required && <Text style={f.requiredMark}>*</Text>}
+        <Text style={f.label}>{label}</Text>
+      </View>
+      <View style={[f.inputBox, focused && f.inputBoxFocused]}>
+        {suffix ? <Text style={f.currency}>{suffix}</Text> : null}
+        <TextInput
+          style={f.input}
+          value={value}
+          onChangeText={onChange}
+          placeholder={placeholder}
+          placeholderTextColor="#4A6080"
+          keyboardType={keyboardType}
+          textAlign="right"
+          editable={!disabled}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+        />
+      </View>
+      <View style={f.iconBox} pointerEvents="none">
+        <Ionicons name={icon as any} size={18} color={focused ? '#00C853' : '#4A6080'} />
+      </View>
+    </View>
+  );
+}
+
+const f = StyleSheet.create({
+  field: { marginBottom: 16 },
+  fieldGrow: { flex: 1 },
+  labelRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 4, marginBottom: 8 },
+  label: { fontSize: 13, color: '#8B9BB4', fontFamily: 'Inter_500Medium', textAlign: 'right', letterSpacing: 0.2 },
+  requiredMark: { color: '#00C853', fontSize: 13, fontFamily: 'Inter_700Bold' },
+  inputBox: {
+    height: 56, backgroundColor: '#152038', borderRadius: 14,
+    borderWidth: 1, borderColor: '#1E3050',
+    flexDirection: 'row', alignItems: 'center',
+    paddingLeft: 14, paddingRight: 58, gap: 10,
+  },
+  inputBoxFocused: { borderColor: '#00C853', backgroundColor: '#16233D' },
+  currency: { color: '#4A6080', fontSize: 13, fontFamily: 'Inter_400Regular' },
+  input: { flex: 1, minWidth: 0, color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_600SemiBold', textAlign: 'right', paddingVertical: 0, height: '100%' },
+  iconBox: {
+    position: 'absolute', right: 11, bottom: 11,
+    width: 34, height: 34, borderRadius: 10, backgroundColor: '#1E305060',
+    alignItems: 'center', justifyContent: 'center',
+  },
+});
+
+// ─── Section wrapper (title + icon + card) ────────────────────────────────────
+
+function Section({ title, icon, children, subtitle }: {
+  title: string; icon: string; children: React.ReactNode; subtitle?: string;
+}) {
+  return (
+    <View style={sec.wrap}>
+      <View style={sec.headerRow}>
+        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <Text style={sec.title}>{title}</Text>
+          {subtitle ? <Text style={sec.subtitle}>{subtitle}</Text> : null}
+        </View>
+        <View style={sec.iconBox}>
+          <Ionicons name={icon as any} size={16} color="#00C853" />
+        </View>
+      </View>
+      <View style={sec.card}>{children}</View>
+    </View>
+  );
+}
+
+const sec = StyleSheet.create({
+  wrap: { marginBottom: 24 },
+  headerRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginBottom: 12 },
+  iconBox: { width: 30, height: 30, borderRadius: 9, backgroundColor: '#00C85318', alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 16, fontFamily: 'Inter_700Bold', color: '#FFFFFF', textAlign: 'right' },
+  subtitle: { fontSize: 12, color: '#8B9BB4', fontFamily: 'Inter_400Regular', textAlign: 'right', marginTop: 2 },
+  card: {
+    backgroundColor: '#0F1A30', borderRadius: 18, borderWidth: 1, borderColor: '#1E3050',
+    padding: 16, paddingBottom: 0,
+  },
+});
+
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function DecisionFormScreen() {
   const { type, typeName } = useLocalSearchParams<{ type: string; typeName: string }>();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const { profile, setCurrentDecision, setCurrentAnalysis, saveDecision } = useAppContext();
   const topPad = Platform.OS === 'web' ? Math.max(insets.top, 44) : insets.top;
   const bottomPad = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
+
+  // Responsive: two-column field rows on tablet/desktop, capped content width
+  const isWide = width >= 700;
 
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [downPayment, setDownPayment] = useState('');
   const [monthlyInstallment, setMonthlyInstallment] = useState('');
   const [expectedOutcome, setExpectedOutcome] = useState('');
+  const [outcomeFocused, setOutcomeFocused] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleAnalyze = async () => {
@@ -133,7 +230,7 @@ export default function DecisionFormScreen() {
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: topPad + 8 }]}>
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="chevron-forward" size={26} color="#FFFFFF" />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
@@ -147,127 +244,108 @@ export default function DecisionFormScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.typeBadge}>
-          <Text style={styles.typeBadgeText}>{typeName ?? 'قرار مالي'}</Text>
-        </View>
+        <View style={styles.inner}>
+          <View style={styles.typeBadge}>
+            <Text style={styles.typeBadgeText}>{typeName ?? 'قرار مالي'}</Text>
+          </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>عنوان القرار</Text>
-          <View style={styles.inputCard}>
-            <Ionicons name="create-outline" size={18} color="#4A6080" />
-            <TextInput
-              style={styles.input}
+          <Section title="عنوان القرار" icon="create-outline" subtitle="اسم مختصر يميّز هذا القرار">
+            <Field
+              label="العنوان"
               value={title}
-              onChangeText={setTitle}
+              onChange={setTitle}
+              icon="create-outline"
+              suffix={null}
               placeholder={`مثال: ${typeName ?? 'قرار مالي'} جديد`}
-              placeholderTextColor="#4A6080"
-              textAlign="right"
-              editable={!loading}
+              keyboardType="default"
+              disabled={loading}
             />
-          </View>
-        </View>
+          </Section>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>المعطيات المالية</Text>
-          <Text style={styles.fieldLabel}>المبلغ الإجمالي</Text>
-          <View style={styles.inputCard}>
-            <Text style={styles.sarText}>ر.س</Text>
-            <TextInput
-              style={styles.input}
+          <Section title="المعطيات المالية" icon="cash-outline" subtitle="تكلفة القرار وطريقة سداده">
+            <Field
+              label="المبلغ الإجمالي"
               value={amount}
-              onChangeText={setAmount}
-              placeholder="0.00"
-              placeholderTextColor="#4A6080"
-              keyboardType="numeric"
-              textAlign="right"
-              editable={!loading}
+              onChange={setAmount}
+              icon="cash-outline"
+              suffix="ريال"
+              required
+              disabled={loading}
             />
-            <Ionicons name="cash-outline" size={18} color="#4A6080" />
-          </View>
-          <View style={styles.twoCol}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.fieldLabel}>القسط الشهري</Text>
-              <View style={[styles.inputCard, { marginBottom: 0 }]}>
-                <Ionicons name="calendar-outline" size={16} color="#4A6080" />
-                <TextInput
-                  style={styles.input}
-                  value={monthlyInstallment}
-                  onChangeText={setMonthlyInstallment}
-                  placeholder="اختياري"
-                  placeholderTextColor="#4A6080"
-                  keyboardType="numeric"
-                  textAlign="right"
-                  editable={!loading}
-                />
-              </View>
+            <View style={isWide ? styles.rowWide : undefined}>
+              <Field
+                label="الدفعة الأولى"
+                value={downPayment}
+                onChange={setDownPayment}
+                icon="wallet-outline"
+                suffix="ريال"
+                placeholder="اختياري"
+                grow={isWide}
+                disabled={loading}
+              />
+              <Field
+                label="القسط الشهري"
+                value={monthlyInstallment}
+                onChange={setMonthlyInstallment}
+                icon="calendar-outline"
+                suffix="ريال"
+                placeholder="اختياري"
+                grow={isWide}
+                disabled={loading}
+              />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.fieldLabel}>الدفعة الأولى</Text>
-              <View style={[styles.inputCard, { marginBottom: 0 }]}>
-                <Ionicons name="wallet-outline" size={16} color="#4A6080" />
-                <TextInput
-                  style={styles.input}
-                  value={downPayment}
-                  onChangeText={setDownPayment}
-                  placeholder="اختياري"
-                  placeholderTextColor="#4A6080"
-                  keyboardType="numeric"
-                  textAlign="right"
-                  editable={!loading}
-                />
-              </View>
+          </Section>
+
+          <Section title="النتائج المرجوة" icon="flag-outline" subtitle="ما الذي تأمل تحقيقه من هذا القرار؟">
+            <View style={[styles.outcomeBox, outcomeFocused && styles.outcomeBoxFocused]}>
+              <TextInput
+                style={styles.outcomeInput}
+                value={expectedOutcome}
+                onChangeText={setExpectedOutcome}
+                placeholder="ما الذي تأمل تحقيقه؟"
+                placeholderTextColor="#4A6080"
+                textAlign="right"
+                multiline
+                numberOfLines={3}
+                editable={!loading}
+                onFocus={() => setOutcomeFocused(true)}
+                onBlur={() => setOutcomeFocused(false)}
+              />
             </View>
-          </View>
-        </View>
+            <View style={styles.hintRow}>
+              <Ionicons name="information-circle-outline" size={14} color="#4A6080" />
+              <Text style={styles.hint}>سيقوم حصيف بمقارنة هذه الأهداف مع وضعك المالي الحالي.</Text>
+            </View>
+          </Section>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>النتائج المرجوة</Text>
-          <View style={[styles.inputCard, { alignItems: 'flex-start', paddingVertical: 14 }]}>
-            <TextInput
-              style={[styles.input, { minHeight: 80 }]}
-              value={expectedOutcome}
-              onChangeText={setExpectedOutcome}
-              placeholder="ما الذي تأمل تحقيقه؟"
-              placeholderTextColor="#4A6080"
-              textAlign="right"
-              multiline
-              numberOfLines={3}
-              editable={!loading}
-            />
-          </View>
-          <View style={styles.hintRow}>
-            <Ionicons name="information-circle-outline" size={14} color="#4A6080" />
-            <Text style={styles.hint}>سيقوم حصيف بمقارنة هذه الأهداف مع وضعك المالي الحالي.</Text>
-          </View>
-        </View>
-
-        {!profile && (
-          <View style={styles.noProfileWarning}>
-            <Ionicons name="warning-outline" size={18} color="#FF8C42" />
-            <Text style={styles.noProfileText}>
-              لم يُنشأ ملفك المالي — أكمله من تبويب "الملف" للحصول على تحليل أدق.
-            </Text>
-          </View>
-        )}
-
-        <TouchableOpacity
-          style={[styles.analyzeBtn, loading && { opacity: 0.7 }]}
-          onPress={handleAnalyze}
-          disabled={loading}
-          activeOpacity={0.85}
-        >
-          {loading ? (
-            <>
-              <ActivityIndicator color="#000" size="small" />
-              <Text style={styles.analyzeBtnText}>جاري التحليل...</Text>
-            </>
-          ) : (
-            <>
-              <Ionicons name="analytics" size={20} color="#000" />
-              <Text style={styles.analyzeBtnText}>ابدأ التحليل</Text>
-            </>
+          {!profile && (
+            <View style={styles.noProfileWarning}>
+              <Ionicons name="warning-outline" size={18} color="#FF8C42" />
+              <Text style={styles.noProfileText}>
+                لم يُنشأ ملفك المالي — أكمله من تبويب "الملف" للحصول على تحليل أدق.
+              </Text>
+            </View>
           )}
-        </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.analyzeBtn, loading && { opacity: 0.7 }]}
+            onPress={handleAnalyze}
+            disabled={loading}
+            activeOpacity={0.85}
+          >
+            {loading ? (
+              <>
+                <ActivityIndicator color="#000" size="small" />
+                <Text style={styles.analyzeBtnText}>جاري التحليل...</Text>
+              </>
+            ) : (
+              <>
+                <Ionicons name="analytics" size={20} color="#000" />
+                <Text style={styles.analyzeBtnText}>ابدأ التحليل</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </View>
   );
@@ -276,26 +354,28 @@ export default function DecisionFormScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0B1426' },
   header: { paddingHorizontal: 20, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: '#1E3050' },
+  backBtn: { alignSelf: 'flex-start', padding: 4, margin: -4 },
   headerCenter: { marginTop: 8 },
   headerTitle: { fontSize: 24, fontFamily: 'Inter_700Bold', color: '#FFFFFF', textAlign: 'right' },
   headerSub: { fontSize: 13, color: '#8B9BB4', fontFamily: 'Inter_400Regular', textAlign: 'right', marginTop: 4 },
   content: { padding: 20 },
+  inner: { width: '100%', maxWidth: 720, alignSelf: 'center' },
   typeBadge: {
     backgroundColor: '#00C85320', borderWidth: 1, borderColor: '#00C85440',
     borderRadius: 20, paddingHorizontal: 16, paddingVertical: 6, alignSelf: 'flex-end', marginBottom: 20,
   },
   typeBadgeText: { color: '#00C853', fontSize: 13, fontFamily: 'Inter_600SemiBold' },
-  section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 16, fontFamily: 'Inter_700Bold', color: '#FFFFFF', textAlign: 'right', marginBottom: 12 },
-  fieldLabel: { fontSize: 13, color: '#8B9BB4', fontFamily: 'Inter_500Medium', textAlign: 'right', marginBottom: 8 },
-  inputCard: {
+  rowWide: { flexDirection: 'row-reverse', gap: 12 },
+  outcomeBox: {
     backgroundColor: '#152038', borderRadius: 14, borderWidth: 1, borderColor: '#1E3050',
-    padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12,
+    padding: 14, marginBottom: 16,
   },
-  input: { flex: 1, color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_400Regular', textAlign: 'right', paddingVertical: 0 },
-  sarText: { color: '#4A6080', fontSize: 13 },
-  twoCol: { flexDirection: 'row', gap: 10 },
-  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, justifyContent: 'flex-end', marginTop: 8 },
+  outcomeBoxFocused: { borderColor: '#00C853', backgroundColor: '#16233D' },
+  outcomeInput: {
+    minHeight: 88, color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_400Regular',
+    textAlign: 'right', textAlignVertical: 'top', paddingVertical: 0,
+  },
+  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, justifyContent: 'flex-end', marginBottom: 16, marginTop: -6 },
   hint: { fontSize: 12, color: '#4A6080', fontFamily: 'Inter_400Regular', textAlign: 'right', flex: 1 },
   noProfileWarning: {
     backgroundColor: '#FF8C4215', borderRadius: 12, padding: 14, flexDirection: 'row',
@@ -305,6 +385,7 @@ const styles = StyleSheet.create({
   analyzeBtn: {
     backgroundColor: '#00C853', borderRadius: 16, paddingVertical: 18,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 8,
+    width: '100%', maxWidth: 720, alignSelf: 'center',
   },
   analyzeBtnText: { color: '#000', fontSize: 17, fontFamily: 'Inter_700Bold' },
 });
